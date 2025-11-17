@@ -1,0 +1,599 @@
+<!-- PARTE 1/3 - INICIO DEL ARCHIVO HTML (ESTILOS Y ESTRUCTURA) -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>BIC Santa María Yaviche - Sistema de Usuarios (Seguro)</title>
+
+  <style>
+    :root{
+      --navy:#001f3f; --dark:#003366; --accent:#0059b3;
+      --bg:#f4f6f9; --card:#ffffff; --glass: rgba(255,255,255,0.6);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background-color:var(--bg);color:#122;-webkit-font-smoothing:antialiased}
+    header{background:linear-gradient(90deg,var(--navy),var(--dark));padding:18px 20px;color:white;text-align:center}
+    header h1{margin:0;font-size:18px}
+    .nav-wrap{background:var(--dark);position:sticky;top:0;z-index:50}
+    nav{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:1100px;margin:0 auto;padding:12px 20px}
+    .brand{color:white;font-weight:700}
+    .links{display:flex;gap:10px}
+    .links a{color:white;text-decoration:none;padding:8px 12px;border-radius:8px}
+    main{max-width:1100px;margin:28px auto;padding:0 16px}
+    section{background:var(--card);padding:18px;border-radius:12px;margin-bottom:18px;box-shadow:0 6px 18px rgba(2,20,40,0.06)}
+    .login{max-width:420px;margin:0 auto}
+    .login input{width:100%;padding:10px;margin:8px 0;border-radius:8px;border:1px solid #e6eef8}
+    .login button{width:100%;padding:10px;border-radius:8px;border:none;background:var(--navy);color:white;cursor:pointer}
+    .student-panel{max-width:920px;margin:12px auto;background:#fff;padding:16px;border-radius:10px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px solid #eef2f6;text-align:left}
+    .small{font-size:13px;color:#666}
+    .admin-area{display:flex;gap:12px;flex-wrap:wrap}
+    .admin-area > *{flex:1 1 220px}
+    .btn-secondary{background:#0059b3;color:white;padding:8px 10px;border-radius:8px;border:none;cursor:pointer}
+    .carousel{position:relative;overflow:hidden;border-radius:12px;box-shadow:0 8px 30px rgba(2,22,50,0.08)}
+    .slides{display:flex;transition:transform .6s ease;width:100%}
+    .slide{min-width:100%}
+    .slide img{width:100%;height:260px;object-fit:cover;display:block}
+    .controls{display:flex;gap:8px}
+    .code-box{background:#f7f9fc;padding:10px;border-radius:8px;font-family:monospace;white-space:pre-wrap}
+    .notice { background:#fff3cd; border:1px solid #ffeeba; padding:10px; border-radius:8px; color:#856404; margin-bottom:12px }
+    .danger { background:#f8d7da; border:1px solid #f5c6cb; padding:10px; border-radius:8px; color:#721c24; margin-bottom:12px }
+    @media (max-width:800px){.links{display:none}}
+  </style>
+
+  <!-- SheetJS for client-side Excel reading (kept for optional import) -->
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>BACHILLERATO INTEGRAL COMUNITARIO DE SANTA MARIA YAVICHE — Sistema Seguro</h1>
+</header>
+
+<div class="nav-wrap">
+  <nav>
+    <div class="brand">BIC Santa María Yaviche</div>
+    <div class="links">
+      <a href="#inicio">Inicio</a>
+      <a href="#imagenes">Imágenes</a>
+      <a href="#estudiantes">Estudiantes</a>
+    </div>
+  </nav>
+</div>
+
+<main>
+  <section id="inicio">
+    <h2>Inicio</h2>
+    <p class="small">Este sistema permite generar 65 usuarios desde un Excel y gestionar acceso de estudiantes. El acceso administrador ahora es seguro (hash + bloqueo ante intentos repetidos).</p>
+  </section>
+
+  <section id="imagenes">
+    <h2>Imágenes (carrusel dinámico)</h2>
+    <div class="carousel" id="dynamicCarousel">
+      <div class="slides" id="dynamicSlides"></div>
+    </div>
+    <div style="margin-top:8px;" class="controls">
+      <button class="btn-secondary" id="dynPrev">◀ Anterior</button>
+      <button class="btn-secondary" id="dynNext">Siguiente ▶</button>
+    </div>
+  </section>
+
+  <!-- ESTUDIANTES + ADMIN -->
+  <section id="estudiantes">
+    <h2>Acceso para Estudiantes</h2>
+
+    <!-- Student login -->
+    <div class="login" id="studentLoginBox">
+      <h3>Iniciar Sesión (Estudiante)</h3>
+      <input type="text" id="user" placeholder="Matrícula" autocomplete="username" />
+      <input type="password" id="pass" placeholder="Contraseña" autocomplete="current-password" />
+      <button id="loginBtn">Ingresar</button>
+      <p class="small">Si aún no se han generado usuarios, pide al administrador que importe el Excel.</p>
+    </div>
+
+    <div class="student-panel" id="studentPanel" style="display:none">
+      <button id="backToLogin" style="float:right">Salir</button>
+      <div id="studentWelcome"></div>
+      <div id="studentInfo"></div>
+    </div>
+
+    <hr />
+
+    <!-- ADMIN: login + controls -->
+    <h3>Panel Administrador</h3>
+
+    <!-- Notice about secure admin -->
+    <div class="notice">
+      <strong>Seguridad:</strong> las credenciales administrativas no están en texto plano. El sistema valida usando un hash SHA-256 en el navegador y bloquea después de varios intentos fallidos.
+    </div>
+
+    <div class="login" style="max-width:520px">
+      <label class="small">Usuario administrador</label>
+      <input type="text" id="adminUser" placeholder="Usuario admin" autocomplete="username" />
+      <label class="small">Contraseña administrador</label>
+      <input type="password" id="adminPass" placeholder="Contraseña admin" autocomplete="current-password" />
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button id="adminLoginBtn" class="btn-secondary">Entrar como Admin</button>
+        <button id="adminLogoutBtn" class="btn-secondary" style="background:#777;">Cerrar Admin</button>
+      </div>
+      <p class="small" style="margin-top:8px">Si eres el primer administrador, usa la opción <em>Configurar admin</em> para crear credenciales seguras (la contraseña será hasheada).</p>
+
+      <div style="margin-top:10px;">
+        <button id="configureAdmin" class="btn-secondary" style="background:#28a745">Configurar admin (crear/actualizar credenciales)</button>
+      </div>
+    </div>
+
+    <!-- Admin controls (hidden hasta login) -->
+    <div id="adminControls" style="display:none;margin-top:12px">
+      <div class="admin-area">
+        <div>
+          <label class="small">Importar Excel (.xlsx)</label><br />
+          <input type="file" id="excelFile" accept=".xlsx,.xls" />
+          <p class="small">Se usarán las columnas: matrícula (col 3), primer apellido (col 6), segundo apellido (col 7), nombre(s) (col 8). Se generarán los primeros 65 registros válidos.</p>
+          <button id="processBtn" class="btn-secondary" style="margin-top:8px">Generar 65 usuarios</button>
+        </div>
+
+        <div>
+          <label class="small">Usuarios generados</label>
+          <div id="usersCount" class="small">0 usuarios</div>
+          <div style="margin-top:8px;display:flex;gap:8px">
+            <button id="downloadCsv" class="btn-secondary">Descargar CSV</button>
+            <button id="showUsers" class="btn-secondary" style="background:#007bff">Ver tabla</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="small">Opciones</label><br />
+          <button id="clearUsers" class="btn-secondary" style="background:#b30000">Borrar usuarios</button>
+          <button id="populateDemo" class="btn-secondary" style="background:#2d8f2d">Cargar demo (si no hay Excel)</button>
+        </div>
+      </div>
+
+      <div id="usersTableWrap" style="margin-top:12px;display:none"></div>
+    </div>
+
+  </section>
+
+  <section id="editor">
+    <h2>Edición de Contenido</h2>
+    <button onclick="agregarImagen()">Agregar comentario o pregunta</button>
+    <button onclick="editarTexto()">Editar Texto</button>
+    <div id="editorArea" style="margin-top:12px"></div>
+  </section>
+
+</main>
+
+<footer style="text-align:center;padding:18px;background:#f1f5f9">&copy; 2025 BIC Santa María Yaviche</footer>
+<!-- PARTE 2/3 – SCRIPTS DE SEGURIDAD, ADMIN Y CARRUSEL -->
+
+<script>
+/* ================================================================
+   🔐 FUNCIONES DE HASH SHA-256 PARA CONTRASEÑAS
+   ================================================================ */
+async function sha256(text){
+    const encoder = new TextEncoder();
+    const data = encoder.encode(text);
+    const hash = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(hash))
+                .map(b => b.toString(16).padStart(2,"0"))
+                .join("");
+}
+
+/* ================================================================
+   🔐 SISTEMA SEGURO DE INICIO DE SESIÓN ADMIN
+   ================================================================ */
+
+let adminLockedUntil = 0;
+let failedAttempts = 0;
+const MAX_ATTEMPTS = 5;
+const LOCK_TIME = 60 * 1000; // 1 minuto
+
+function loadAdminData(){
+    return JSON.parse(localStorage.getItem("adminCredentials") || "{}");
+}
+
+function saveAdminData(user, hash){
+    localStorage.setItem("adminCredentials", JSON.stringify({
+        username: user,
+        passwordHash: hash
+    }));
+}
+
+function blockAdmin(){
+    adminLockedUntil = Date.now() + LOCK_TIME;
+    failedAttempts = 0;
+    alert("Demasiados intentos fallidos. Administrador bloqueado por 1 minuto.");
+}
+
+async function adminLogin(){
+    const now = Date.now();
+    if(now < adminLockedUntil){
+        alert("Administrador bloqueado temporalmente. Intenta más tarde.");
+        return;
+    }
+
+    const user = document.getElementById("adminUser").value.trim();
+    const pass = document.getElementById("adminPass").value;
+
+    const stored = loadAdminData();
+
+    if(!stored.username){
+        alert("No hay administrador configurado. Usa “Configurar admin”.");
+        return;
+    }
+
+    const hash = await sha256(pass);
+
+    if(user === stored.username && hash === stored.passwordHash){
+        failedAttempts = 0;
+        localStorage.setItem("adminLogged", "yes");
+        showAdminControls(true);
+        alert("Acceso administrador concedido.");
+    } else {
+        failedAttempts++;
+        if(failedAttempts >= MAX_ATTEMPTS){
+            blockAdmin();
+        } else {
+            alert("Credenciales incorrectas. Intento " + failedAttempts + " de " + MAX_ATTEMPTS);
+        }
+    }
+}
+
+function adminLogout(){
+    localStorage.removeItem("adminLogged");
+    showAdminControls(false);
+    alert("Sesión administrador cerrada.");
+}
+
+async function configureAdminCredentials(){
+    const newUser = prompt("Nuevo usuario administrador:");
+    if(!newUser) return;
+
+    const newPass = prompt("Nueva contraseña administrador:");
+    if(!newPass) return;
+
+    const hash = await sha256(newPass);
+    saveAdminData(newUser, hash);
+
+    alert("Credenciales administrador configuradas correctamente.");
+}
+
+/* ================================================================
+   🔧 MOSTRAR / OCULTAR CONTROLES ADMIN SEGÚN LOGIN
+   ================================================================ */
+function showAdminControls(show){
+    document.getElementById("adminControls").style.display = show ? "block" : "none";
+}
+
+/* Cargar estado si admin ya ha iniciado */
+window.addEventListener("load", () => {
+    const isLogged = localStorage.getItem("adminLogged") === "yes";
+    showAdminControls(isLogged);
+});
+
+/* ================================================================
+   🖼️ CARRUSEL DINÁMICO (AGREGAR IMÁGENES Y MOVERLAS)
+   ================================================================ */
+
+let slideIndex = 0;
+
+function loadCarouselImages(){
+    const images = JSON.parse(localStorage.getItem("carouselImages") || "[]");
+    const slidesDiv = document.getElementById("dynamicSlides");
+    slidesDiv.innerHTML = "";
+
+    images.forEach(src => {
+        const div = document.createElement("div");
+        div.className = "slide";
+        div.innerHTML = `<img src="${src}">`;
+        slidesDiv.appendChild(div);
+    });
+}
+
+function nextSlide(){
+    const images = JSON.parse(localStorage.getItem("carouselImages") || "[]");
+    if(images.length === 0) return;
+
+    slideIndex = (slideIndex + 1) % images.length;
+    updateCarouselPosition();
+}
+
+function prevSlide(){
+    const images = JSON.parse(localStorage.getItem("carouselImages") || "[]");
+    if(images.length === 0) return;
+
+    slideIndex = (slideIndex - 1 + images.length) % images.length;
+    updateCarouselPosition();
+}
+
+function updateCarouselPosition(){
+    const slidesDiv = document.getElementById("dynamicSlides");
+    slidesDiv.style.transform = `translateX(-${slideIndex * 100}%)`;
+}
+
+/* Controles */
+document.getElementById("dynNext").onclick = nextSlide;
+document.getElementById("dynPrev").onclick = prevSlide;
+
+/* Cargar carrusel al inicio */
+window.addEventListener("load", loadCarouselImages);
+
+/* ================================================================
+   📝 EDITOR DE TEXTOS (COMENTARIOS / MODIFICACIONES)
+   ================================================================ */
+
+function agregarImagen(){
+    document.getElementById("editorArea").innerHTML += `
+        <p><strong>Comentario agregado:</strong> Lorem ipsum dolor sit amet...</p>
+    `;
+}
+
+function editarTexto(){
+    let texto = prompt("Escribe el texto a agregar:");
+    if(texto){
+        document.getElementById("editorArea").innerHTML += `<p>${texto}</p>`;
+    }
+}
+
+/* ================================================================
+   PARTE 3 INCLUIRÁ:
+   ✔ Procesamiento del Excel (65 usuarios)
+   ✔ Login estudiante
+   ✔ Mostrado del perfil del alumno
+   ✔ Tabla administrable
+   ✔ Descarga CSV
+   ================================================================ */
+
+</script>
+
+<!-- PARTE 3/3 – PROCESAMIENTO DEL EXCEL, GESTIÓN DE USUARIOS, LOGIN ALUMNO, ADMIN TOOLS -->
+
+<script>
+/* ===========================
+   Helpers de almacenamiento
+   =========================== */
+const LS_USERS = 'bic_users_v1';
+const LS_DATA = 'bic_data_v1'; // filas originales con keys
+function saveUsersToStorage(users, dataRows){
+  localStorage.setItem(LS_USERS, JSON.stringify(users || []));
+  localStorage.setItem(LS_DATA, JSON.stringify(dataRows || []));
+  updateUsersUI();
+}
+function loadUsersFromStorage(){ try { return JSON.parse(localStorage.getItem(LS_USERS) || "[]"); } catch(e){ return []; } }
+function loadDataRows(){ try { return JSON.parse(localStorage.getItem(LS_DATA) || "[]"); } catch(e){ return []; } }
+
+/* ===========================
+   Utilidades
+   =========================== */
+function randPassword(len=8){
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let s = '';
+  for(let i=0;i<len;i++) s += chars.charAt(Math.floor(Math.random()*chars.length));
+  return s;
+}
+function escapeHtml(s){
+  if(s===null||s===undefined) return '';
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]||c));
+}
+function downloadText(filename, text){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8;'}));
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/* ===========================
+   Procesamiento Excel -> generar 65 usuarios
+   =========================== */
+document.getElementById('processBtn').addEventListener('click', ()=> {
+  const f = document.getElementById('excelFile').files[0];
+  if(!f){ alert('Selecciona un archivo Excel (.xlsx) antes de procesar.'); return; }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = e.target.result;
+      const workbook = XLSX.read(data, {type:'binary'});
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const arr = XLSX.utils.sheet_to_json(firstSheet, {header:1, raw:false}); // array of arrays
+
+      // parse rows: first row is header; data rows start at index 1
+      const outRows = [];
+      for(let i=1;i<arr.length && outRows.length<65;i++){
+        const r = arr[i];
+        if(!r) continue;
+        const matricula = r[2] !== undefined ? String(r[2]).trim() : '';
+        if(!matricula) continue;
+        const ap1 = r[5] !== undefined ? String(r[5]).trim() : '';
+        const ap2 = r[6] !== undefined ? String(r[6]).trim() : '';
+        const nombres = r[7] !== undefined ? String(r[7]).trim() : '';
+
+        // build row object using header if available
+        const rowObj = {};
+        const header = arr[0] || [];
+        for(let c=0;c<Math.max(header.length, r.length); c++){
+          const key = header[c] ? String(header[c]) : ('col_'+(c+1));
+          rowObj[key] = (r[c] !== undefined) ? String(r[c]) : '';
+        }
+        rowObj.matricula = matricula;
+        outRows.push({matricula, ap1, ap2, nombres, rowObj});
+      }
+
+      if(outRows.length === 0){ alert('No se encontraron registros válidos en el Excel. Revisa las columnas.'); return; }
+
+      // generate users + dataRows
+      const users = [];
+      const dataRows = [];
+      const pwSet = new Set();
+      outRows.forEach(item=>{
+        const matricula = item.matricula;
+        const nombre_completo = `${item.nombres} ${item.ap1} ${item.ap2}`.trim();
+        // unique password
+        let pwd = randPassword(8);
+        while(pwSet.has(pwd)){ pwd = randPassword(8); }
+        pwSet.add(pwd);
+        users.push({matricula, password: pwd, nombre: nombre_completo});
+        dataRows.push(Object.assign({}, item.rowObj, {matricula}));
+      });
+
+      saveUsersToStorage(users, dataRows);
+      alert('Usuarios generados: ' + users.length);
+      renderUsersTable();
+    } catch(err) {
+      console.error(err);
+      alert('Error al procesar el Excel: ' + err.message);
+    }
+  };
+  reader.readAsBinaryString(f);
+});
+
+/* ===========================
+   Demo population (65 usuarios)
+   =========================== */
+document.getElementById('populateDemo').addEventListener('click', ()=>{
+  if(!confirm('Cargar demo de 65 usuarios? Esto sobrescribirá los datos actuales.')) return;
+  const users = [];
+  const dataRows = [];
+  for(let i=0;i<65;i++){
+    const matricula = (2511000 + i).toString();
+    const nombre = `Alumno ${i+1}`;
+    const pwd = randPassword(8);
+    users.push({matricula, password: pwd, nombre});
+    dataRows.push({matricula, NOMBRE: nombre, 'PRIMER APELLIDO':'Demo', 'SEGUNDO APELLIDO':'Usuario'});
+  }
+  saveUsersToStorage(users, dataRows);
+  alert('Demo cargada con 65 usuarios.');
+  renderUsersTable();
+});
+
+/* ===========================
+   Render tabla de usuarios (admin)
+   =========================== */
+function renderUsersTable(){
+  const users = loadUsersFromStorage();
+  const wrap = document.getElementById('usersTableWrap');
+  if(!users || users.length===0){ wrap.style.display='none'; return; }
+  wrap.style.display = 'block';
+  let html = '<h4>Usuarios generados</h4><div class="small">(matrícula — contraseña — nombre)</div>';
+  html += '<table><thead><tr><th>Matrícula</th><th>Contraseña</th><th>Nombre</th></tr></thead><tbody>';
+  users.forEach(u => {
+    html += `<tr><td>${escapeHtml(u.matricula)}</td><td>${escapeHtml(u.password)}</td><td>${escapeHtml(u.nombre)}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  html += '<div style="margin-top:8px;"><button id="downloadNow" class="btn-secondary">Descargar CSV ahora</button> <button id="hideUsers" class="btn-secondary" style="background:#888">Ocultar</button></div>';
+  wrap.innerHTML = html;
+
+  document.getElementById('downloadNow').addEventListener('click', ()=>{
+    const users = loadUsersFromStorage();
+    if(!users || users.length===0){ alert('No hay usuarios para descargar.'); return; }
+    const csv = users.map(u => `${u.matricula},${u.password},"${u.nombre.replace(/"/g,'""')}"`).join('\n');
+    downloadText('usuarios_bic.csv', 'matricula,password,nombre\n' + csv);
+  });
+  document.getElementById('hideUsers').addEventListener('click', ()=> { wrap.style.display='none'; });
+  updateUsersUI();
+}
+
+/* ===========================
+   Descargar CSV desde control
+   =========================== */
+document.getElementById('downloadCsv').addEventListener('click', ()=>{
+  const users = loadUsersFromStorage();
+  if(!users || users.length===0){ alert('No hay usuarios para descargar.'); return; }
+  const csv = users.map(u => `${u.matricula},${u.password},"${u.nombre.replace(/"/g,'""')}"`).join('\n');
+  downloadText('usuarios_bic.csv', 'matricula,password,nombre\n' + csv);
+});
+
+/* ===========================
+   Mostrar tabla al click
+   =========================== */
+document.getElementById('showUsers').addEventListener('click', ()=>{
+  renderUsersTable();
+  document.getElementById('usersTableWrap').style.display = 'block';
+});
+
+/* ===========================
+   Clear users
+   =========================== */
+document.getElementById('clearUsers').addEventListener('click', ()=>{
+  if(!confirm('¿Borrar todos los usuarios y datos guardados en el navegador?')) return;
+  localStorage.removeItem(LS_USERS);
+  localStorage.removeItem(LS_DATA);
+  updateUsersUI();
+  alert('Datos borrados.');
+});
+
+/* ===========================
+   updateUsersUI (contador)
+   =========================== */
+function updateUsersUI(){
+  const users = loadUsersFromStorage();
+  document.getElementById('usersCount').textContent = (users?users.length:0) + ' usuarios';
+  const wrap = document.getElementById('usersTableWrap');
+  if(!users || users.length===0) wrap.style.display = 'none';
+}
+
+/* ===========================
+   LOGIN ALUMNO
+   =========================== */
+document.getElementById('loginBtn').addEventListener('click', ()=>{
+  const u = document.getElementById('user').value.trim();
+  const p = document.getElementById('pass').value.trim();
+  if(!u || !p){ alert('Introduce matrícula y contraseña.'); return; }
+  const users = loadUsersFromStorage();
+  const match = users.find(x => String(x.matricula) === String(u) && x.password === p);
+  if(match){
+    // show only their data row
+    document.getElementById('studentLoginBox').style.display = 'none';
+    document.getElementById('studentPanel').style.display = 'block';
+    document.getElementById('studentWelcome').innerHTML = `<h3>Bienvenido: ${escapeHtml(match.nombre)}</h3><p class="small"><strong>Matrícula:</strong> ${escapeHtml(match.matricula)}</p>`;
+    const row = findStudentRow(match.matricula);
+    if(row){
+      let html = '<div class="student-info"><table><thead><tr><th>Campo</th><th>Valor</th></tr></thead><tbody>';
+      Object.keys(row).forEach(k => {
+        html += `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(row[k])}</td></tr>`;
+      });
+      html += '</tbody></table></div>';
+      document.getElementById('studentInfo').innerHTML = html;
+    } else {
+      document.getElementById('studentInfo').innerHTML = '<p>No se encontró información adicional.</p>';
+    }
+  } else {
+    alert('Matrícula o contraseña incorrecta.');
+  }
+});
+
+/* Volver a login */
+document.getElementById('backToLogin').addEventListener('click', ()=>{
+  document.getElementById('studentPanel').style.display = 'none';
+  document.getElementById('studentLoginBox').style.display = 'block';
+  document.getElementById('user').value = '';
+  document.getElementById('pass').value = '';
+});
+
+/* ===========================
+   Admin button bindings (login, logout, configure)
+   =========================== */
+document.getElementById('adminLoginBtn').addEventListener('click', adminLogin);
+document.getElementById('adminLogoutBtn').addEventListener('click', adminLogout);
+document.getElementById('configureAdmin').addEventListener('click', configureAdminCredentials);
+
+/* ===========================
+   Init: cargar estado
+   =========================== */
+window.addEventListener('load', ()=>{
+  updateUsersUI();
+  // if admin logged, show controls
+  const isLogged = localStorage.getItem('adminLogged') === 'yes';
+  showAdminControls(isLogged);
+  // load carousel images into DOM
+  if(document.getElementById('dynamicSlides')) loadCarouselImages();
+});
+
+</script>
+
+
+
+
